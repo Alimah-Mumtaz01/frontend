@@ -64,6 +64,8 @@ export default function ProductForm() {
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const [form, setForm] = useState<ProductFormData>(initialForm);
+    const [isCustomQuantity, setIsCustomQuantity] = useState(false);
+    const [customQuantity, setCustomQuantity] = useState("");
 
     const [imageFile, setImageFile] = useState<File | null>(null);
 
@@ -77,7 +79,15 @@ export default function ProductForm() {
     const [error, setError] = useState("");
 
     useEffect(() => {
-        if (!id_product) return;
+        if (!id_product) {
+            setExistingProduct(null);
+            setForm(initialForm);
+            setIsCustomQuantity(false);
+            setCustomQuantity("");
+            setPreview("");
+            setLoading(false);
+            return;
+        }
 
         let active = true;
 
@@ -94,13 +104,20 @@ export default function ProductForm() {
 
                 setExistingProduct(product);
 
+                const jumlahIsi = String(product.jumlah_isi);
+                const isPreset = packageOptions.some(
+                    (item) => item.jumlah === product.jumlah_isi
+                );
+
                 setForm({
                     nama_product: product.nama_product,
-                    jumlah_isi: String(product.jumlah_isi),
+                    jumlah_isi: jumlahIsi,
                     harga: String(Number(product.harga)),
                     deskripsi: product.deskripsi || "",
                     status: product.status
                 });
+                setIsCustomQuantity(!isPreset);
+                setCustomQuantity(isPreset ? "" : jumlahIsi);
 
                 setPreview(
                     product.gambar
@@ -144,10 +161,22 @@ export default function ProductForm() {
     };
 
     const handlePackageChange = (value: string) => {
+        if (value === "custom") {
+            setIsCustomQuantity(true);
+            setCustomQuantity("");
+            setForm((previous) => ({
+                ...previous,
+                jumlah_isi: ""
+            }));
+            return;
+        }
+
         const selected = packageOptions.find(
             (item) => item.jumlah === Number(value)
         );
 
+        setIsCustomQuantity(false);
+        setCustomQuantity("");
         setForm((previous) => ({
             ...previous,
             jumlah_isi: value,
@@ -513,7 +542,7 @@ export default function ProductForm() {
 
                                 <select
                                     name="jumlah_isi"
-                                    value={form.jumlah_isi}
+                                    value={isCustomQuantity ? "custom" : form.jumlah_isi}
                                     onChange={(e) => handlePackageChange(e.target.value)}
                                     required
                                     className="w-full rounded-xl border border-pink-100 bg-white px-4 py-3 text-sm outline-none focus:border-[#C9184A]"
@@ -531,18 +560,22 @@ export default function ProductForm() {
                                     </option>
                                 </select>
 
-                                {form.jumlah_isi === "custom" && (
+                                {isCustomQuantity && (
                                     <input
                                         type="number"
+                                        name="custom_jumlah_isi"
+                                        value={customQuantity}
                                         min="1"
                                         step="1"
                                         placeholder="Masukkan jumlah isi"
-                                        onChange={(e) =>
+                                        required
+                                        onChange={(e) => {
+                                            setCustomQuantity(e.target.value);
                                             setForm((previous) => ({
                                                 ...previous,
                                                 jumlah_isi: e.target.value
-                                            }))
-                                        }
+                                            }));
+                                        }}
                                         className="mt-3 w-full rounded-xl border border-pink-100 px-4 py-3 text-sm outline-none focus:border-[#C9184A]"
                                     />
                                 )}
