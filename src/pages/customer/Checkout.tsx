@@ -17,7 +17,6 @@ import {
   Receipt,
   ShieldCheck,
   ClipboardCheck,
-  UserRound,
   BookUser,
   MapPinned,
 } from "lucide-react";
