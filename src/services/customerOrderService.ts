@@ -82,6 +82,11 @@ export interface CustomerOrderReview {
 export interface CustomerOrder {
     id_order: number;
     id_user: number;
+    user?: {
+        id_user: number;
+        nama: string;
+        no_hp?: string | null;
+    };
 
     // Informasi pengiriman.
     tipe_pengiriman: "pickup" | "delivery";
@@ -177,6 +182,28 @@ export const updateMyOrderShipping = async (
     if (!response.success || !response.data) {
         throw new Error(
             response.message || "Gagal memperbarui metode pengiriman."
+        );
+    }
+
+    return response.data;
+};
+
+/**
+ * Customer mengonfirmasi bahwa pesanan sudah selesai.
+ */
+export const completeMyOrder = async (
+    id_order: number
+): Promise<CustomerOrder> => {
+    const response = await apiRequest<ApiResponse<CustomerOrder>>(
+        `/orders/my-orders/${id_order}/complete`,
+        {
+            method: "PUT",
+        }
+    );
+
+    if (!response.success || !response.data) {
+        throw new Error(
+            response.message || "Gagal menyelesaikan pesanan."
         );
     }
 
