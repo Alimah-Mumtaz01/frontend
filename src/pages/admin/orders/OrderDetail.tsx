@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 
 import { getImageUrl } from "../../../services/api";
+import OrderReceipt from "../../../components/OrderReceipt";
 
 import {
     getAdminOrderDetail,
@@ -79,14 +80,6 @@ const allowedTransitions: Partial<
     diproses: [
         "siap_diambil",
         "sedang_dikirim",
-    ],
-
-    siap_diambil: [
-        "selesai",
-    ],
-
-    sedang_dikirim: [
-        "selesai",
     ],
 };
 
@@ -473,6 +466,9 @@ export default function OrderDetail() {
                 </button>
 
             </div>
+
+            {/* ORDER RECEIPT */}
+            <OrderReceipt order={order} />
 
             {/* ALERTS */}
 
