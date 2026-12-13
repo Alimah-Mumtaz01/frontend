@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 
 import { getImageUrl } from "../../../services/api";
+import OrderReceipt from "../../../components/OrderReceipt";
 import type { CartItem } from "../../../types/cart";
 import {
     saveSelectedCartItems,
@@ -44,6 +45,7 @@ import {
     getActivePaymentMethods,
     uploadMyOrderPayment,
     updateMyOrderShipping,
+    completeMyOrder,
     type CustomerOrder,
     type CustomerOrderStatus,
     type CustomerPaymentMethod,
@@ -314,6 +316,11 @@ export default function MyOrders() {
     const shippingProfileRequestRef = useRef(0);
     const [shippingError, setShippingError] = useState("");
     const [updatingShipping, setUpdatingShipping] = useState(false);
+    const [completingOrderId, setCompletingOrderId] =
+        useState<number | null>(null);
+    const [orderToComplete, setOrderToComplete] =
+        useState<CustomerOrder | null>(null);
+    const [completionError, setCompletionError] = useState("");
 
     const [paymentMethod, setPaymentMethod] = useState<
         "transfer_bank" | "e-wallet"
@@ -438,6 +445,34 @@ export default function MyOrders() {
         (method) =>
             method.id_metode_pembayaran === selectedPaymentMethodId
     ) || null;
+
+    const handleCompleteOrder = async () => {
+        if (!orderToComplete) return;
+
+        const order = orderToComplete;
+
+        try {
+            setCompletingOrderId(order.id_order);
+            setCompletionError("");
+            setSuccessMessage("");
+
+            await completeMyOrder(order.id_order);
+
+            setSuccessMessage(
+                `Pesanan #${order.id_order} berhasil diselesaikan.`
+            );
+            setOrderToComplete(null);
+            await fetchOrders(true);
+        } catch (err) {
+            setCompletionError(
+                err instanceof Error
+                    ? err.message
+                    : "Gagal menyelesaikan pesanan."
+            );
+        } finally {
+            setCompletingOrderId(null);
+        }
+    };
 
     const handleBuyAgain = (order: CustomerOrder) => {
         try {
@@ -1700,6 +1735,8 @@ export default function MyOrders() {
 
                                                     <div className="flex flex-col gap-2 sm:flex-row">
 
+                                                        <OrderReceipt order={order} />
+
                                                         {status === "menunggu_pembayaran" && (
                                                             <button
                                                                 onClick={() => openPaymentModal(order)}
@@ -1720,6 +1757,32 @@ export default function MyOrders() {
                                                                     Ubah Pengiriman
                                                                 </button>
                                                             )}
+
+                                                        {(status === "siap_diambil" ||
+                                                            status === "sedang_dikirim") && (
+                                                            <button
+                                                                onClick={() => {
+                                                                    setCompletionError("");
+                                                                    setOrderToComplete(order);
+                                                                }}
+                                                                disabled={
+                                                                    completingOrderId ===
+                                                                    order.id_order
+                                                                }
+                                                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-green-100 transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                                            >
+                                                                {completingOrderId ===
+                                                                order.id_order ? (
+                                                                    <LoaderCircle
+                                                                        size={17}
+                                                                        className="animate-spin"
+                                                                    />
+                                                                ) : (
+                                                                    <CheckCircle size={17} />
+                                                                )}
+                                                                Pesanan Sudah Diterima
+                                                            </button>
+                                                        )}
 
                                                         {/* REVIEW BUTTON */}
 
@@ -3232,6 +3295,94 @@ export default function MyOrders() {
 
                     </div>
 
+                </div>
+            )}
+
+            {orderToComplete && (
+                <div
+                    className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+                    onClick={(event) => {
+                        if (
+                            event.target === event.currentTarget &&
+                            completingOrderId !== orderToComplete.id_order
+                        ) {
+                            setOrderToComplete(null);
+                            setCompletionError("");
+                        }
+                    }}
+                >
+                    <div
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="complete-order-title"
+                        aria-describedby="complete-order-description"
+                        className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl sm:p-7"
+                    >
+                        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-green-50 text-green-600">
+                            <CheckCircle size={26} />
+                        </div>
+
+                        <h2
+                            id="complete-order-title"
+                            className="mt-5 text-xl font-bold text-[#590D22]"
+                        >
+                            Pesanan sudah diterima?
+                        </h2>
+                        <p
+                            id="complete-order-description"
+                            className="mt-2 text-sm leading-relaxed text-[#98717E]"
+                        >
+                            Konfirmasi bahwa pesanan #{orderToComplete.id_order} sudah
+                            kamu terima. Status pesanan akan berubah menjadi selesai
+                            dan diperbarui pada halaman admin.
+                        </p>
+
+                        {completionError && (
+                            <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-600">
+                                <AlertCircle size={18} className="mt-0.5 shrink-0" />
+                                <p>{completionError}</p>
+                            </div>
+                        )}
+
+                        <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setOrderToComplete(null);
+                                    setCompletionError("");
+                                }}
+                                disabled={
+                                    completingOrderId === orderToComplete.id_order
+                                }
+                                className="rounded-xl border border-pink-100 px-5 py-3 text-sm font-bold text-[#590D22] transition hover:bg-pink-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                Belum
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleCompleteOrder}
+                                disabled={
+                                    completingOrderId === orderToComplete.id_order
+                                }
+                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {completingOrderId === orderToComplete.id_order ? (
+                                    <>
+                                        <LoaderCircle
+                                            size={17}
+                                            className="animate-spin"
+                                        />
+                                        Memproses...
+                                    </>
+                                ) : (
+                                    <>
+                                        <CheckCircle size={17} />
+                                        Ya, Pesanan Diterima
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
 
